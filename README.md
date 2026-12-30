@@ -1,64 +1,63 @@
-# 💎 Finance Pulse: Money Intelligence Dashboard
+# Finance Pulse
 
-<img width="1903" height="913" alt="Finance-Pulse" src="https://github.com/user-attachments/assets/a9c61dc9-9bf5-43f8-bd51-e574d9d8c91c" />
+Finance Pulse is a personal budget dashboard in rands. You log what comes in and what goes out, and it shows where the money went each month, how close you are to your budgets and how your savings goals are coming along.
 
+It runs entirely in the browser with plain HTML, CSS and JavaScript. There is no server, no account and no build step.
 
-Finance Pulse is a sophisticated, client-side personal finance management tool designed to provide deep insights into spending habits, budget health, and savings goals. Built with modern web technologies, it offers a responsive, "app-like" experience for tracking financial well-being directly in the browser.
+**Live demo:** [wanadebotman.github.io/Finance-Pulse-Money-Intelligence-Dashboard](https://wanadebotman.github.io/Finance-Pulse-Money-Intelligence-Dashboard/)
 
-## 🚀 Live Demo
+![Finance Pulse overview with balance, budget health, the six-month chart and the add transaction form](docs/dashboard.jpg)
 
-Check out the live application here:  
-**[👉 View Live Demo](https://wanadebotman.github.io/Finance-Pulse-Money-Intelligence-Dashboard/)**
+## Features
 
----
+- **Monthly overview.** Step between months with the arrows at the top. Four cards show the balance, a budget health score, what was spent and the savings rate for that month.
+- **Charts.** Income and spending over the last six months, spending by category as a doughnut, and income against spending for the month. The charts follow the light or dark theme.
+- **Transactions.** Add income or an expense with a date, amount, category and note, and tick "Repeats every month" for things like rent or a salary. Search the list, filter it by category or type, and click any transaction to edit or delete it.
+- **Budgets and goals.** Set a monthly limit per category and watch its bar fill up. It turns amber past 80% and red once you go over. Savings goals track how much of a target you have put away.
+- **Insights.** Short notes on the month, such as your biggest spending category and any budget that is close to its limit.
+- **This month in numbers.** Total spending, top category, average per category, highest and lowest category and monthly income.
+- **Export.** Download the month's transactions as a CSV file, or a one-page PDF summary.
+- **Dark mode**, remembered for your next visit.
+- **Works on phones.** The sidebar folds away and the transaction list turns into compact rows.
 
-## ✨ Features
+<p>
+  <img src="docs/budgets.jpg" alt="Transaction list, monthly numbers and the budgets and goals panel" width="68%" />
+  <img src="docs/phone.jpg" alt="Finance Pulse overview on a phone" width="28%" />
+</p>
 
-* **Comprehensive Tracking**: Log income and expenses with specific categories, amounts, and custom notes.
-* **Budget Management**: Set monthly spending limits per category with visual progress bars that change color (Warning/Exceeded) based on your real-time data.
-* **Savings Goals**: Create and track progress toward specific financial targets like an Emergency Fund or a new car.
-* **Visual Analytics**: 
-    * **Spending Breakdown**: Interactive doughnut charts for category distribution.
-    * **Income vs. Expenses**: Side-by-side bar comparisons.
-    * **6-Month Trends**: Line graphs visualizing your financial trajectory over time.
-* **Intelligent Insights**: Receive dynamic feedback and "Health Scores" based on your budget adherence and spending patterns.
-* **Data Portability**: Export your transaction history to **CSV** or generate a professional **PDF report** directly from the dashboard.
-* **Dark Mode**: Full support for a high-contrast, eye-friendly dark mode interface.
-* **Mobile Optimized**: Fully responsive design with specific optimizations for iOS and Android, including "no-zoom" focus on inputs.
+![Finance Pulse in dark mode](docs/dark.jpg)
 
-## 🛠️ Technology Stack
+## How it works
 
-* **Frontend**: HTML5, CSS3 (Custom Variables, Flexbox, and CSS Grid)
-* **Logic**: Vanilla JavaScript (ES6+)
-* **Charts**: [Chart.js](https://www.chartjs.org/)
-* **PDF Generation**: [html2pdf.js](https://ekoopmans.github.io/html2pdf.js/)
-* **Storage**: Browser `localStorage` (100% private, no database required)
+- **Storage.** Transactions, budgets, savings goals, repeating transactions and the theme are saved in the browser's `localStorage`. Nothing is sent anywhere, and the data stays in that one browser. On the first visit Finance Pulse loads six months of sample data so the charts have something to show.
+- **Budget health.** The score starts at 100 and drops as spending gets close to income: by 40 points past 90% of income, another 35 once spending is more than income, and another 30 past 130%.
+- **Savings rate.** The month's balance as a share of its income.
+- **Custom controls.** `ui.js` replaces the browser's own drop-downs and date fields with styled menus and a calendar. The original `<select>` and `<input>` elements still hold the values, so the forms work as before.
 
-## 📦 Installation & Usage
+## Run it locally
 
-Since Finance Pulse is a static web application, no server-side setup or `npm install` is required.
+```bash
+git clone https://github.com/WanadeBotman/Finance-Pulse-Money-Intelligence-Dashboard.git
+cd Finance-Pulse-Money-Intelligence-Dashboard
+python3 -m http.server 8000
+```
 
-1.  **Clone the repository**:
-    ```bash
-    git clone [https://github.com/your-username/finance-pulse.git](https://github.com/your-username/finance-pulse.git)
-    ```
-2.  **Open the project**:
-    Simply open `index.html` in any modern web browser (Chrome, Firefox, Safari, Edge).
+Then open http://localhost:8000. You can also open `index.html` straight from the folder.
 
-## 📊 Data Privacy
+**Clear all data** in the sidebar empties the dashboard so you can enter your own numbers. To get the sample data back, clear the site's storage in your browser's developer tools and reload.
 
-All data is stored locally in your browser's `localStorage`. Your financial information remains private on your device and is never transmitted to, or stored on, any external servers. This makes it a secure, offline-first tool for your personal finances.
+## Project structure
 
-## 🤝 Contributing
+| File | What it does |
+| --- | --- |
+| `index.html` | Page layout, cards, forms and the edit dialog |
+| `style.css` | All styling, including dark mode and the phone layout |
+| `script.js` | Data, sample data, totals, charts, budgets, goals and export |
+| `ui.js` | Custom drop-down menus and the date picker |
+| `docs/` | Screenshots for this README |
 
-Contributions are what make the open-source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
+## Built with
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+HTML, CSS and vanilla JavaScript, with [Chart.js](https://www.chartjs.org/) for the charts, [html2pdf.js](https://ekoopmans.github.io/html2pdf.js/) for the PDF export and the Geist and Geist Mono fonts from Google Fonts.
 
----
-
-**Built with ❤️ by [sharkcxode](https://github.com/WanadeBotman)**
+Built by [WanadeBotman](https://github.com/WanadeBotman).

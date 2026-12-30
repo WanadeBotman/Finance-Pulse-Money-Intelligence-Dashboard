@@ -533,7 +533,8 @@ input::placeholder { color: var(--text-3); }
   .overview-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .main { min-width: 0; }
   .sidebar { display: none; }
   .brand-small { display: inline-flex; }
   .topbar-inner { flex-wrap: wrap; padding: 12px 20px; }
@@ -544,6 +545,8 @@ input::placeholder { color: var(--text-3); }
 }
 @media (max-width: 640px) {
   .ghost-btn { padding: 0 10px; }
+  .page-title, .month-navigation { min-width: 0; }
+  .month-display { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card { padding: 18px; }
   .col-side, .charts-grid { grid-template-columns: 1fr; }
   .overview-grid { gap: 10px; }
