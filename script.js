@@ -6,6 +6,56 @@ let currentMonth = new Date();
 let recurringTransactions = JSON.parse(localStorage.getItem('financeRecurring')) || [];
 let charts = {};
 
+// ─── SAMPLE DATA ─────────────────────────────────────────
+// Loaded once, on a first visit, so the dashboard has something to show.
+// Six months of a plausible budget, dated relative to today.
+function seedSampleData() {
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = new Date();
+  const list = [];
+  for (let m = 5; m >= 0; m--) {
+    const base = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    const last = m === 0 ? today.getDate() : new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    const on = (day, amount, category, type, note) => {
+      if (day > last) return;
+      list.push({ date: iso(new Date(base.getFullYear(), base.getMonth(), day)), amount: Math.round(amount * 100) / 100, category, type, note });
+    };
+    on(1, 28500, 'Income', 'income', 'Salary');
+    if (m % 2 === 0) on(14, 1800 + Math.round(rand() * 1400), 'Income', 'income', 'Freelance website');
+    on(1, 8200, 'Bills', 'expense', 'Rent');
+    on(3, 649, 'Bills', 'expense', 'Fibre internet');
+    on(5, 1150 + Math.round(rand() * 400), 'Bills', 'expense', 'Electricity');
+    on(2, 399, 'Health', 'expense', 'Gym membership');
+    on(6, 199, 'Entertainment', 'expense', 'Streaming');
+    [4, 11, 18, 25].forEach(d => on(d, 820 + rand() * 520, 'Food', 'expense', 'Groceries'));
+    [8, 22].forEach(d => on(d, 180 + rand() * 260, 'Food', 'expense', 'Eating out'));
+    [7, 21].forEach(d => on(d, 650 + rand() * 250, 'Transport', 'expense', 'Fuel'));
+    on(16, 120 + rand() * 180, 'Transport', 'expense', 'Uber');
+    on(19, 300 + rand() * 1600, 'Shopping', 'expense', m === 0 ? 'Holiday gifts' : 'Clothes');
+    if (rand() > 0.5) on(27, 250 + rand() * 300, 'Health', 'expense', 'Pharmacy');
+    on(26, 150 + rand() * 250, 'Entertainment', 'expense', 'Cinema');
+  }
+  transactions = list.sort((a, b) => a.date.localeCompare(b.date));
+  budgets = { Food: 5200, Transport: 2000, Shopping: 1500, Entertainment: 800 };
+  savingsGoals = [
+    { name: 'Emergency fund', targetAmount: 30000, currentAmount: 18400, created: new Date().toISOString() },
+    { name: 'December holiday', targetAmount: 12000, currentAmount: 7900, created: new Date().toISOString() }
+  ];
+  localStorage.setItem('financeSeeded', '1');
+  saveData();
+}
+
+// Chart colours follow the light or dark theme
+function chartTheme() {
+  const css = getComputedStyle(document.body);
+  const v = name => css.getPropertyValue(name).trim();
+  return { text: v('--text-2'), muted: v('--text-3'), line: v('--line'), accent: v('--accent'), bad: v('--bad'), surface: v('--surface'),
+    series: [1, 2, 3, 4, 5, 6, 7, 8].map(i => v('--c' + i)), good: v('--good'),
+    cat: { Bills: v('--c1'), Food: v('--c2'), Transport: v('--c3'), Shopping: v('--c4'), Entertainment: v('--c5'), Health: v('--c6'), Other: v('--c7'), Income: v('--good') } };
+}
+
 // ─── DOM ELEMENTS ────────────────────────────────────────
 const form          = document.getElementById('transactionForm');
 const balanceEl     = document.getElementById('balance');
@@ -29,6 +79,9 @@ const typeFilter    = document.getElementById('typeFilter');
 const clearFiltersBtn = document.getElementById('clearFilters');
 const editModal     = document.getElementById('editModal');
 const importModal   = document.getElementById('importModal');
+
+const fmt = n => 'R\u00a0' + n.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt0 = n => 'R\u00a0' + Math.round(n).toLocaleString('en-ZA');
 
 // ─── UTILITIES ───────────────────────────────────────────
 function saveData() {
@@ -103,7 +156,7 @@ function updateUI() {
   monthDisplay.textContent = monthName;
 
   // Balance
-  balanceEl.textContent = `R ${balance.toFixed(2)}`;
+  balanceEl.textContent = `${fmt(balance)}`;
   balanceEl.className = 'big-number ' + (balance >= 0 ? '' : 'negative');
 
   // Health score
@@ -114,7 +167,7 @@ function updateUI() {
   healthLabel.textContent = health >= 85 ? "Healthy" : health >= 65 ? "Moderate" : "Needs Attention";
 
   // Month spending
-  monthSpending.textContent = `R ${expense.toFixed(2)}`;
+  monthSpending.textContent = `${fmt(expense)}`;
 
   // Savings rate
   savingsRateEl.textContent = savingsRate + '%';
@@ -125,15 +178,12 @@ function updateUI() {
   recentList.innerHTML = filteredTransactions
     .slice(-12)
     .reverse()
-    .map((t, idx) => `
-      <div class="transaction-item" onclick="editTransaction(${transactions.indexOf(t)})">
-        <div>
-          <strong>${t.date}</strong> • ${t.category}
-          <div style="color:#6c757d;font-size:0.9rem">${t.note || ''}</div>
-        </div>
-        <div class="${t.type}">
-          ${t.type === 'income' ? '+' : '-'}R ${t.amount.toFixed(2)}
-        </div>
+    .map(t => `
+      <div class="transaction-item" role="button" tabindex="0" onclick="editTransaction(${transactions.indexOf(t)})" onkeydown="if(event.key==='Enter')editTransaction(${transactions.indexOf(t)})">
+        <span class="tx-date">${new Date(t.date + 'T00:00').toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}</span>
+        <span class="tx-note">${t.note || t.category}</span>
+        <span class="tx-cat"><i class="cat-dot cat-${t.category.toLowerCase()}"></i>${t.category}</span>
+        <span class="tx-amt ${t.type}">${t.type === 'income' ? '+' : '−'}${fmt(t.amount)}</span>
       </div>
     `).join('');
 
@@ -152,7 +202,7 @@ function updateUI() {
           <div class="bar-fill" style="width: ${pct}%"></div>
         </div>
         <div style="width:70px;text-align:right;font-weight:500">
-          R ${amt.toFixed(0)}
+          ${fmt0(amt)}
         </div>
       </div>
     `;
@@ -172,7 +222,7 @@ function updateUI() {
 
   if (expense > 0) {
     const topCat = sortedCats[0] || ['',0];
-    insightItems.push(`Your biggest spending category this month is <strong>${topCat[0]}</strong> (R ${topCat[1].toFixed(0)})`);
+    insightItems.push(`Your biggest spending category this month is <strong>${topCat[0]}</strong> (${fmt0(topCat[1])})`);
   }
 
   if (health < 60) {
@@ -187,7 +237,7 @@ function updateUI() {
   Object.entries(budgets).forEach(([cat, limit]) => {
     const spent = byCategory[cat] || 0;
     if (spent > limit * 0.8) {
-      insightItems.push(`⚠️ <strong>${cat}</strong>: You've spent R ${spent.toFixed(0)}/${limit} (${(spent/limit*100).toFixed(0)}%)`);
+      insightItems.push(`<strong>${cat}</strong>: You've spent ${fmt0(spent)}/${limit} (${(spent/limit*100).toFixed(0)}%)`);
     }
   });
 
@@ -220,19 +270,34 @@ function updateCharts(byCategory, income, expense) {
   const cats = Object.keys(byCategory);
   const values = Object.values(byCategory);
   
+  const th = chartTheme();
+  Chart.defaults.font.family = "'Geist', system-ui, sans-serif";
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = th.muted;
+  const money = v => 'R ' + Math.round(v).toLocaleString('en-ZA');
+  const grid = { color: th.line, drawTicks: false };
+  const tooltip = { backgroundColor: th.surface, titleColor: th.text, bodyColor: th.text, borderColor: th.line, borderWidth: 1, padding: 10, cornerRadius: 8, boxPadding: 4, callbacks: { label: c => ` ${c.dataset.label || c.label}: ${money(c.parsed.y ?? c.parsed.x ?? c.parsed)}` } };
+
   charts.pie = new Chart(ctx1, {
     type: 'doughnut',
     data: {
       labels: cats,
       datasets: [{
         data: values,
-        backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#17a2b8', '#6f42c1', '#fd7e14', '#e83e8c']
+        backgroundColor: cats.map(c => th.cat[c] || th.muted),
+        borderColor: th.surface,
+        borderWidth: 3,
+        hoverOffset: 6
       }]
     },
     options: {
       responsive: true,
-      maintainAspectRatio: true,
-      plugins: { legend: { position: 'bottom' } }
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { position: 'right', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 12, color: th.text } },
+        tooltip: { ...tooltip, callbacks: { label: c => ` ${c.label}: ${money(c.parsed)}` } }
+      }
     }
   });
 
@@ -247,13 +312,20 @@ function updateCharts(byCategory, income, expense) {
       datasets: [{
         label: 'Amount (R)',
         data: [income, expense],
-        backgroundColor: ['#198754', '#dc3545']
+        backgroundColor: [th.good, th.bad],
+        borderRadius: 8,
+        barThickness: 36
       }]
     },
     options: {
       responsive: true,
+      maintainAspectRatio: false,
       indexAxis: 'y',
-      plugins: { legend: { display: false } }
+      plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: { label: c => ` ${money(c.parsed.x)}` } } },
+      scales: {
+        x: { beginAtZero: true, grid, border: { display: false }, ticks: { padding: 8, maxTicksLimit: 5, maxRotation: 0, callback: v => money(v) } },
+        y: { grid: { display: false }, border: { display: false }, ticks: { color: th.text, padding: 8 } }
+      }
     }
   });
 
@@ -262,7 +334,7 @@ function updateCharts(byCategory, income, expense) {
   if (charts.trend) charts.trend.destroy();
 
   const last6 = getLast6Months();
-  const monthLabels = last6.map(m => m.key.slice(5));
+  const monthLabels = last6.map(m => new Date(m.key + '-01T00:00').toLocaleDateString('en-US', { month: 'short' }));
 
   charts.trend = new Chart(ctx3, {
     type: 'line',
@@ -272,23 +344,39 @@ function updateCharts(byCategory, income, expense) {
         {
           label: 'Income',
           data: last6.map(m => m.income),
-          borderColor: '#198754',
-          backgroundColor: 'rgba(25, 135, 84, 0.1)',
-          tension: 0.4
+          borderColor: th.good,
+          backgroundColor: th.good + '1c',
+          fill: true,
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          tension: 0.35
         },
         {
           label: 'Expense',
           data: last6.map(m => m.expense),
-          borderColor: '#dc3545',
-          backgroundColor: 'rgba(220, 53, 69, 0.1)',
-          tension: 0.4
+          borderColor: th.bad,
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          tension: 0.35
         }
       ]
     },
     options: {
       responsive: true,
-      plugins: { legend: { position: 'top' } },
-      scales: { y: { beginAtZero: true } }
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', align: 'end', labels: { usePointStyle: true, pointStyle: 'line', boxWidth: 18, color: th.text } },
+        tooltip
+      },
+      scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: { padding: 8 } },
+        y: { beginAtZero: true, grid, border: { display: false }, ticks: { padding: 10, maxTicksLimit: 5, callback: v => money(v) } }
+      }
     }
   });
 }
@@ -303,28 +391,28 @@ function updateAnalytics(income, expense, byCategory) {
   analyticsGrid.innerHTML = `
     <div class="analytics-item">
       <h4>Total Spending</h4>
-      <div class="analytics-value">R ${totalSpent.toFixed(0)}</div>
+      <div class="analytics-value">${fmt0(totalSpent)}</div>
     </div>
     <div class="analytics-item">
       <h4>Top Category</h4>
       <div class="analytics-value">${topCategory[0]}</div>
-      <small>R ${topCategory[1].toFixed(0)}</small>
+      <small>${fmt0(topCategory[1])}</small>
     </div>
     <div class="analytics-item">
       <h4>Average / Category</h4>
-      <div class="analytics-value">R ${avgExpense.toFixed(0)}</div>
+      <div class="analytics-value">${fmt0(avgExpense)}</div>
     </div>
     <div class="analytics-item">
       <h4>Highest Expense</h4>
-      <div class="analytics-value">R ${maxExpense.toFixed(0)}</div>
+      <div class="analytics-value">${fmt0(maxExpense)}</div>
     </div>
     <div class="analytics-item">
       <h4>Lowest Expense</h4>
-      <div class="analytics-value">R ${(minExpense === Infinity ? 0 : minExpense).toFixed(0)}</div>
+      <div class="analytics-value">${fmt0((minExpense === Infinity ? 0 : minExpense))}</div>
     </div>
     <div class="analytics-item">
       <h4>Monthly Income</h4>
-      <div class="analytics-value">R ${income.toFixed(0)}</div>
+      <div class="analytics-value">${fmt0(income)}</div>
     </div>
   `;
 }
@@ -341,7 +429,7 @@ function updateBudgetsDisplay(byCategory) {
     return `
       <div class="budget-item ${status}">
         <h4>${cat}</h4>
-        <div>Spent: R ${spent.toFixed(0)} / R ${limit}</div>
+        <div>Spent: ${fmt0(spent)} / R ${limit}</div>
         <div class="budget-bar">
           <div class="budget-fill" style="width: ${Math.min(pct, 100)}%">${pct}%</div>
         </div>
@@ -361,7 +449,7 @@ function updateBudgetsDisplay(byCategory) {
       return `
         <div class="goal-item">
           <h4>${goal.name}</h4>
-          <div>Saved: R ${saved.toFixed(0)} / R ${goal.targetAmount}</div>
+          <div>Saved: ${fmt0(saved)} / R ${goal.targetAmount}</div>
           <div class="goal-bar">
             <div class="goal-fill" style="width: ${Math.min(pct, 100)}%">${pct}%</div>
           </div>
@@ -514,6 +602,12 @@ darkModeBtn.addEventListener('click', () => {
   document.body.classList.toggle('dark-mode');
   localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
   updateFooterDarkModeLink();
+  updateUI();
+});
+
+document.getElementById('footerDarkMode').addEventListener('click', e => {
+  e.preventDefault();
+  darkModeBtn.click();
 });
 
 function updateFooterDarkModeLink() {
@@ -560,9 +654,9 @@ exportPDFBtn.addEventListener('click', () => {
   const element = document.createElement('div');
   element.innerHTML = `
     <h2>Finance Report - ${monthKey}</h2>
-    <p><strong>Income:</strong> R ${income.toFixed(2)}</p>
-    <p><strong>Expenses:</strong> R ${expense.toFixed(2)}</p>
-    <p><strong>Balance:</strong> R ${(income - expense).toFixed(2)}</p>
+    <p><strong>Income:</strong> ${fmt(income)}</p>
+    <p><strong>Expenses:</strong> ${fmt(expense)}</p>
+    <p><strong>Balance:</strong> ${fmt((income - expense))}</p>
     <p><strong>Savings Rate:</strong> ${savingsRate}%</p>
   `;
   
@@ -595,6 +689,10 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // Update footer dark mode link
   updateFooterDarkModeLink();
+
+  if (!localStorage.getItem('financeSeeded') && !transactions.length && !Object.keys(budgets).length && !savingsGoals.length) {
+    seedSampleData();
+  }
   
   // Apply recurring transactions for this month if not already applied
   const monthKey = getCurrentMonthKey();
